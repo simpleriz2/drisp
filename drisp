@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} == --help ]]; then
+  echo 'Usage: ./drisp INPUT [OUTPUT.wav]'
+  exit 0
+fi
+if (( $# < 1 || $# > 2 )); then
+  echo 'Usage: ./drisp INPUT [OUTPUT.wav]' >&2
+  exit 2
+fi
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+host=${DISCORD_HOST_DIR:-"$HOME/.config/discord/app-1.0.172"}
+input=$(realpath -m -- "$1")
+input_name=${input##*/}
+output=$(realpath -ms -- "${2:-${input%/*}/${input_name%.*}.krisp.wav}")
+if [[ ! -f $input || -e $output || -L $output ]]; then
+  echo 'Input must be a file and output must be a new path.' >&2
+  exit 2
+fi
+if [[ ! -x $host/Discord || ! -f $root/.krisp/discord_krisp.node ]]; then
+  echo 'Discord 1.0.172 and the matching .krisp module are required. See README.md.' >&2
+  exit 1
+fi
+host=$(realpath -- "$host")
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/resources"
+ln -s -- "$root/engine" "$work/resources/app"
+for entry in "$host"/*; do
+  case ${entry##*/} in
+    Discord|resources|modules|updater*|chrome-sandbox) continue ;;
+  esac
+  ln -s -- "$entry" "$work/"
+done
+ln -- "$host/Discord" "$work/Discord" 2>/dev/null ||
+  cp --reflink=auto -- "$host/Discord" "$work/Discord"
+
+"${CC:-clang}" -std=c11 -O2 -Wall -Wextra -shared -fPIC \
+  -I"${NODE_INCLUDE_DIR:-/usr/include/node}" "$root/engine/bridge.c" -ldl -o "$work/bridge.node"
+"$work/Discord" --ozone-platform=headless --disable-gpu --user-data-dir="$work/profile" \
+  -- "$root/.krisp" "$work" "$input" "$output"
+echo "$output"

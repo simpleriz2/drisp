@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+if [[ -f $root/.krisp/discord_krisp.node ]]; then
+  echo "$root/.krisp"
+  exit 0
+fi
+
+work=$(mktemp -d "$root/.krisp-download.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+url='https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.172/discord_krisp/1/full.distro'
+curl --fail --silent --show-error --location "$url" -o "$work/krisp.distro"
+(
+  cd -- "$work"
+  echo '2b8fa4f79a78a308f69005f30f91e3b9d4a7c52063e83b4108f17257085ebc29  krisp.distro' | sha256sum --check --status
+)
+mkdir "$work/module"
+node -e '
+  const fs = require("node:fs");
+  const zlib = require("node:zlib");
+  fs.writeFileSync(process.argv[2], zlib.brotliDecompressSync(fs.readFileSync(process.argv[1])));
+' "$work/krisp.distro" "$work/krisp.tar"
+tar xf "$work/krisp.tar" -C "$work/module" --strip-components=1 files
+mv -T -- "$work/module" "$root/.krisp"
+echo "$root/.krisp"
