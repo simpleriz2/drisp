@@ -1,3 +1,16 @@
+# Drisp · Streaming audio experiments
+
+**English overview** · This repository contains a Linux x86-64 utility for generating reference audio for noise suppression experiments. It takes an audio recording and produces a mono 48 kHz PCM WAV file for comparison with the original.
+
+The public code covers reference processing. The trained model and the FastSpeak integration are separate from this repository.
+
+- [C bridge](engine/bridge.c)
+- [JavaScript runner](engine/index.js)
+
+Usage and environment requirements follow in Russian.
+
+---
+
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
 # drisp
